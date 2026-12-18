@@ -1,0 +1,5 @@
+*
+!scripts/
+scripts/*
+!scripts/entrypoint.sh
+!scripts/smoke.sh

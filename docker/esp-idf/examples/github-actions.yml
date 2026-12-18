@@ -1,0 +1,30 @@
+name: Build ESP32-C3 firmware
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: self-hosted
+    container:
+      image: 172.16.4.2:5000/toolchain/esp-idf:v6.1.1
+      volumes:
+        - esp-idf-ccache:/home/idf/.cache/ccache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build firmware
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          idf.py -B build -DIDF_TARGET=esp32c3 build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esp32c3-firmware
+          path: |
+            build/*.elf
+            build/*.bin
+            build/bootloader/bootloader.bin
+            build/partition_table/partition-table.bin
+          if-no-files-found: error
