@@ -11,6 +11,15 @@ Omni-Intel 维护的容器镜像构建文件与测试脚本，覆盖 Debian 基�
 | [nRF Connect SDK](docker/ncs/README.md) | 使用 Nordic SDK、Zephyr 和配套工具链编译固件 |
 | [NGC / CUDA](docker/ngc/) | 构建基于 NVIDIA CUDA 的 Python 环境，包括 MNE 和 PyTorch 相关镜像 |
 
+## Apptainer
+
+[Apptainer 构建与使用](apptainer/README.md)覆盖 HFD、NEMAR CLI、ArgyllCMS、Image Tools、Download Tools、NCS 和 ESP-IDF。在 Linux 构建机上运行以下命令，生成的 SIF 可复制到没有 Docker 的计算节点。
+
+```bash
+apptainer/scripts/build.py --all
+apptainer/scripts/test.sh apptainer/output/*.sif
+```
+
 ## 快速开始
 
 以下示例使用 Bash 和支持 BuildKit 的 Docker。先克隆仓库，再从仓库根目录选择一组命令执行。

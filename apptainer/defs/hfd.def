@@ -1,0 +1,8 @@
+Bootstrap: docker-daemon
+From: {{ image }}
+
+%runscript
+    exec /usr/local/bin/hfd "$@"
+
+%test
+    test -x /usr/local/bin/hfd && command -v aria2c && command -v jq

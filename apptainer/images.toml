@@ -1,0 +1,20 @@
+# Section names are Docker Bake targets. Omit definition for direct conversion.
+[hfd]
+definition = "hfd.def"
+
+[nemar-cli]
+definition = "nemar-cli.def"
+
+[argyllcms]
+
+[image-tools]
+
+[download-tools]
+
+[ncs]
+definition = "ncs.def"
+versioned = true
+
+[esp-idf]
+definition = "esp-idf.def"
+versioned = true

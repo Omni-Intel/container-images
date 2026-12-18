@@ -9,7 +9,7 @@ RUN apt-get update -qq && \
     rm -rf /var/lib/apt/lists/*
 
 # Configure Bun environment
-ENV BUN_INSTALL=/root/.bun
+ENV BUN_INSTALL=/opt/bun
 ENV PATH="${BUN_INSTALL}/bin:${PATH}"
 
 # The Bun installer uses GITHUB as its release mirror.
@@ -17,7 +17,9 @@ ARG GITHUB=https://github.com
 RUN curl -fsSL https://bun.sh/install -o /tmp/install-bun.sh && \
     bash /tmp/install-bun.sh && rm /tmp/install-bun.sh && \
     bun --version && \
-    bun install -g nemar-cli
+    bun install -g nemar-cli && \
+    chmod -R a+rX "$BUN_INSTALL" && \
+    nemar --version
 
 WORKDIR /data
 

@@ -1,0 +1,12 @@
+Bootstrap: docker-daemon
+From: {{ image }}
+
+%environment
+    export CCACHE_DIR="$HOME/.cache/ccache"
+
+%runscript
+    if [ "$#" -eq 0 ]; then set -- bash; fi
+    exec /opt/esp/entrypoint.sh "$@"
+
+%test
+    test -x /opt/esp/entrypoint.sh

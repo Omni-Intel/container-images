@@ -1,0 +1,8 @@
+Bootstrap: docker-daemon
+From: {{ image }}
+
+%runscript
+    exec /opt/bun/bin/nemar "$@"
+
+%test
+    nemar --version && git annex version --raw
