@@ -35,6 +35,9 @@ section "1. OCI Labels, Non-root User & Workdir"
 oci_title="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.title"}}' "${IMAGE}")"
 oci_desc="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.description"}}' "${IMAGE}")"
 oci_ver="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "${IMAGE}")"
+oci_base="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.base.name"}}' "${IMAGE}")"
+echo "OCI base:        ${oci_base}"
+test "${oci_base}" = "${BASE_IMAGE:-debian:13-slim}"
 echo "OCI title:       ${oci_title}"
 echo "OCI description: ${oci_desc}"
 echo "OCI version:     ${oci_ver}"
@@ -176,7 +179,12 @@ if command -v cygpath >/dev/null 2>&1; then
     MOUNT_SRC="$(cygpath -w "${EXT_APP}")"
 fi
 
-docker run --rm --network none -v "${MOUNT_SRC}:/workspace" "${IMAGE}" \
+# Bind mounts retain host ownership. Do not chmod the project or run as root.
+mount_user=()
+if [[ $(uname -s) = Linux && $(id -u) != 0 ]]; then
+    mount_user=(--user "$(id -u):$(id -g)")
+fi
+docker run --rm --network none "${mount_user[@]}" -v "${MOUNT_SRC}:/workspace" "${IMAGE}" \
     west build -b "${BOARD}" -p always -d /workspace/build /workspace
 
 ext_elf="$(find "${EXT_APP}/build" -name zephyr.elf | head -n 1)"
@@ -186,6 +194,10 @@ test -n "${ext_elf}" && test -f "${ext_elf}"
 test -n "${ext_hex}" && test -f "${ext_hex}"
 test -n "${ext_bin}" && test -f "${ext_bin}"
 ls -lh "${ext_elf}" "${ext_hex}" "${ext_bin}"
+if (( ${#mount_user[@]} )); then
+    test -O "${ext_elf}"
+    test -w "${EXT_APP}/build"
+fi
 echo "External project artifacts verified under ${EXT_APP}/build"
 
 # 6. Runtime compatibility matrix
@@ -204,6 +216,16 @@ docker exec "${EXEC_CID}" cmake --version
 docker exec "${EXEC_CID}" bash -c 'west topdir && arm-zephyr-eabi-gcc --version | head -n 1'
 docker rm -f "${EXEC_CID}" >/dev/null
 EXEC_CID=""
+
+# Check numeric users even when the host UID matches the image default.
+docker run --rm --network none --user 12345:12345 --entrypoint "" \
+    -e HOME=/opt/ncs -e XDG_CACHE_HOME=/opt/ncs -e CCACHE_DIR=/opt/ncs \
+    "${IMAGE}" bash -ec '
+        test -w "$HOME"
+        test -w "$XDG_CACHE_HOME"
+        test "$CCACHE_DISABLE" = 1
+        west --version
+    '
 
 # 7. Persistent CCache verification + read-only fallback
 section "7. Persistent CCache Verification & Unavailable-Cache Fallback"
@@ -233,7 +255,9 @@ docker run --rm --network none -v "${CCACHE_VOL}:/home/ncs/.cache/ccache" "${IMA
 '
 
 echo "Testing fallback when CCACHE_DIR is unwritable..."
-docker run --rm --network none -e CCACHE_DIR=/opt/ncs/nonwritable-ccache "${IMAGE}" bash -ec '
+docker run --rm --network none -v "${CCACHE_VOL}:/cache:ro" \
+    -e CCACHE_DIR=/cache "${IMAGE}" bash -ec '
+    test "$CCACHE_DISABLE" = 1
     set -euo pipefail
     west build -b "'"${BOARD}"'" -p always "$ZEPHYR_BASE/samples/hello_world" -d /tmp/ccache-fallback
 '

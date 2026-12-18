@@ -16,7 +16,7 @@
   ├── nrfutil-home/            # sdk-manager 元数据目录
   ├── bin/                     # 直接执行/绕过 ENTRYPOINT 时的薄包装脚本
   ├── env.sh                   # 由 nrfutil sdk-manager toolchain env 导出的固化环境脚本
-  └── entrypoint.sh            # 容器入口脚本（加载环境 + CCache 降级保护）
+  └── entrypoint.sh            # 容器入口脚本（加载环境并执行命令）
 
   /workspace/                  # 默认工作目录（用于挂载外部固件工程）
   ```
@@ -107,10 +107,13 @@ docker run --rm -it ncs:v3.4.1 bash
 
 ### 5.2 固件工程挂载编译
 
-将本地固件工程挂载到 `/workspace`，无需在项目内重新执行 `west init` 或 `west update`：
+在 Linux 上，用拥有工程目录写权限的普通用户运行以下命令。通过 `--user` 传入宿主机 UID/GID，让构建产物归当前用户所有。无需更改工程目录权限，也无需在项目内重新执行 `west init` 或 `west update`。
+
+如果该 UID 在镜像内没有账户或主目录不可写，镜像会在 `/tmp` 下创建临时主目录。Zephyr 优先使用可写的 `XDG_CACHE_HOME` 或 `$HOME/.cache`，不可写时会改用临时缓存。请确保容器的 `/tmp` 可写。
 
 ```bash
 docker run --rm \
+    --user "$(id -u):$(id -g)" \
     -v "$PWD:/workspace" \
     ncs:v3.4.1 \
     west build \
@@ -124,6 +127,7 @@ docker run --rm \
 
 ```bash
 docker run --rm \
+    --user "$(id -u):$(id -g)" \
     -v "$PWD:/workspace" \
     ncs:v3.4.1 \
     west build \
@@ -142,22 +146,20 @@ docker run --rm \
 
 ### 5.4 CCache 持久化加速
 
-Zephyr CMake 会自动检测并启用 `ccache`。将命名 Volume 挂载至 `/home/ncs/.cache/ccache` 即可在多次容器构建间共享缓存：
+使用宿主机 UID/GID 时，将当前用户拥有的缓存目录挂载到 `/ccache`，避开镜像默认用户的私有主目录。
 
 ```bash
-docker volume create ncs-ccache
-
+mkdir -p "$HOME/.cache/ncs-ccache"
 docker run --rm \
+    --user "$(id -u):$(id -g)" \
     -v "$PWD:/workspace" \
-    -v ncs-ccache:/home/ncs/.cache/ccache \
+    -v "$HOME/.cache/ncs-ccache:/ccache" \
+    -e CCACHE_DIR=/ccache \
     ncs:v3.4.1 \
-    west build \
-        -b nrf52840dk/nrf52840 \
-        -d /workspace/build \
-        /workspace
+    west build -b nrf52840dk/nrf52840 -d /workspace/build /workspace
 ```
 
-当 `CCACHE_DIR` 不可用或只读时，`entrypoint.sh` 会自动设置 `CCACHE_DISABLE=1` 降级为无缓存编译，确保构建不中断。如需在跨容器重新构建时获得最高命中率，请保持构建输出目录路径一致（如始终使用 `-d /workspace/build`）。
+使用镜像默认用户时，仍可用 `-v ncs-ccache:/home/ncs/.cache/ccache` 复用命名卷。若 `CCACHE_DIR` 不可写，环境初始化脚本会设置 `CCACHE_DISABLE=1`，Zephyr 的配置缓存仍可正常使用。如需在跨容器重新构建时获得最高命中率，请保持构建输出目录路径一致（如始终使用 `-d /workspace/build`）。
 
 ### 5.5 离线构建
 
@@ -166,6 +168,7 @@ docker run --rm \
 ```bash
 docker run --rm \
     --network none \
+    --user "$(id -u):$(id -g)" \
     -v "$PWD:/workspace" \
     ncs:v3.4.1 \
     west build \
@@ -199,6 +202,8 @@ docker push 172.16.4.2:5000/toolchain/ncs:v3.4.1
 ```bash
 ./scripts/test.sh ncs:v3.4.1 nrf52840dk/nrf52840
 ```
+
+自定义基础镜像时，在运行测试前设置与构建时一致的 `BASE_IMAGE`，用于核对 OCI 标签。
 
 测试内容包括：OCI Labels 与非 root 用户检查、工具链完整性与 Git 元数据检查、离线 Hello World 编译、离线 ESB PTX/PRX 编译、外部独立工程 bind-mount 编译、多入口运行兼容性矩阵（默认 ENTRYPOINT、交互/非交互 Bash、`docker exec`、覆盖 ENTRYPOINT）、持久化 CCache 命中率与只读缓存降级验证。
 

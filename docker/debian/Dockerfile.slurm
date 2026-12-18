@@ -41,11 +41,25 @@ alias cp='cp -i'
 alias mv='mv -i'
 EOF
 
-RUN apt-get update -qq && \
-    apt-get install -qq -y --no-install-recommends nvtop tmux screen sudo && \
-    apt-get install -qq -y --no-install-recommends fish apptainer slurm-client munge && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
+# Debian 13 requires the trixie+ build of the non-setuid package.
+ARG APPTAINER_RELEASES=https://github.com/apptainer/apptainer/releases/download
+RUN set -eu; \
+    version=1.6.1; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+        amd64) sha256=d860e47bad0fc271415d68fe8529ad9ab47cb01dc2c23c204aa646174f4a69de ;; \
+        arm64) sha256=7269d5c3648ba28e3712530bea9b7ce64eee6c026fbe939804d8c579ae5ae26d ;; \
+        *) echo "Unsupported Apptainer architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 4 --retry-all-errors -o /tmp/apptainer.deb \
+        "${APPTAINER_RELEASES}/v${version}/apptainer_${version}-trixie+_${arch}.deb"; \
+    echo "$sha256  /tmp/apptainer.deb" | sha256sum -c -; \
+    apt-get update -qq; \
+    apt-get install -qq -y --no-install-recommends nvtop tmux screen sudo \
+        fish slurm-client munge /tmp/apptainer.deb; \
+    apptainer --version; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/* /tmp/apptainer.deb
 
 RUN install -m 0755 -d /etc/apt/keyrings && \
     curl -fsSL https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/debian/gpg -o /etc/apt/keyrings/docker.asc && \

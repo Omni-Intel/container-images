@@ -37,6 +37,7 @@ RUN apt-get update -qq && \
     aria2 \
     jq \
     git \
+    git-annex \
     zstd \
     xz-utils \
     pigz \

@@ -18,8 +18,7 @@ ARG SMOKE_TEST_BOARD="nrf52840dk/nrf52840"
 
 LABEL org.opencontainers.image.title="nRF Connect SDK Toolchain" \
       org.opencontainers.image.description="Debian 13 Slim based nRF Connect SDK (${NCS_VERSION}) toolchain image for headless firmware builds and CI/CD" \
-      org.opencontainers.image.version="${NCS_VERSION}" \
-      org.opencontainers.image.base.name="${BASE_IMAGE}"
+      org.opencontainers.image.version="${NCS_VERSION}"
 
 ENV TZ=Asia/Shanghai \
     DEBIAN_FRONTEND=noninteractive \
@@ -332,6 +331,13 @@ RUN set -eux; \
         rm -rf /tmp/ncs-smoke-test "/home/${NCS_USER}/.cache/ccache/"*; \
     fi; \
     rm -rf /tmp/*
+
+# Share cache setup across the entrypoint, BASH_ENV and direct tool wrappers.
+RUN --mount=type=bind,source=scripts/runtime.sh,target=/tmp/runtime.sh \
+    cat /tmp/runtime.sh >> /opt/ncs/env.sh
+
+ARG BASE_IMAGE
+LABEL org.opencontainers.image.base.name="${BASE_IMAGE}"
 
 COPY --chmod=0755 scripts/entrypoint.sh /opt/ncs/entrypoint.sh
 
