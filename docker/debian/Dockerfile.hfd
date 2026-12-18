@@ -1,0 +1,74 @@
+
+FROM debian:13-slim
+
+LABEL maintainer="lapluis"
+
+ENV TZ=Asia/Shanghai \
+    DEBIAN_FRONTEND=noninteractive \
+    HF_ENDPOINT=https://hf-mirror.com
+
+# Configure Debian mirrors
+RUN apt-get update -qq && \
+    apt-get install -qq -y --no-install-recommends \
+        apt-transport-https ca-certificates && \
+    cp /etc/apt/sources.list.d/debian.sources \
+       /etc/apt/sources.list.d/debian.sources.bak && \
+    cat <<'EOF' > /etc/apt/sources.list.d/debian.sources
+Types: deb
+URIs: https://mirrors.tuna.tsinghua.edu.cn/debian
+Suites: trixie trixie-updates trixie-backports
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: https://security.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+
+# Install system utilities and hfd dependencies
+RUN apt-get update -qq && \
+    apt-get install -qq -y --no-install-recommends \
+        apt-utils \
+        bash \
+        curl \
+        wget \
+        aria2 \
+        jq \
+        git \
+        zstd \
+        xz-utils \
+        pigz \
+        procps \
+        htop \
+        ncdu \
+        vim \
+        nano && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install hfd globally
+RUN curl -fSL --retry 5 \
+        https://hf-mirror.com/hfd/hfd.sh \
+        -o /usr/local/bin/hfd && \
+    chmod 755 /usr/local/bin/hfd && \
+    bash -n /usr/local/bin/hfd
+
+# Configure Bash
+RUN cat <<'EOF' > /root/.bashrc
+export LS_OPTIONS='--color=auto'
+eval "$(dircolors -b)"
+
+alias ls='ls $LS_OPTIONS'
+alias ll='ls $LS_OPTIONS -lh'
+alias l='ls $LS_OPTIONS -lA'
+
+alias rm='rm -i'
+alias cp='cp -i'
+alias mv='mv -i'
+EOF
+
+WORKDIR /data
+
+CMD ["/bin/bash"]

@@ -53,7 +53,7 @@ RUN set -eux; \
         exit 1; \
     fi
 
-# 2. Configure Debian 13 APT mirror (aligned with docker/debian/13/Dockerfile.13-slim-localization)
+# 2. Configure Debian 13 APT mirror (aligned with docker/debian/Dockerfile.localization)
 #    and install minimal required runtime/build support packages.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \

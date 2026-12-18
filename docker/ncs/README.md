@@ -4,7 +4,7 @@
 
 ## 1. 镜像设计说明
 
-- **基础镜像与本地化**：默认基于 `debian:13-slim`（Debian 13 Trixie），参考本仓库 `docker/debian/13/Dockerfile.13-slim-localization` 规范内置 `TZ=Asia/Shanghai` 并在 `NCS_REGION=cn` 时自动切换至清华 TUNA Debian 镜像源（`https://mirrors.tuna.tsinghua.edu.cn/debian` + 官方 `security.debian.org`）；也可直接通过 `--base-image debian:13-slim-localization`（`--build-arg BASE_IMAGE=debian:13-slim-localization`）基于已构建的本地化基础镜像构建。不使用 Ubuntu，不依赖任何 GUI 工具或外部 Docker Hub BuildKit 前端镜像。
+- **基础镜像与本地化**：默认基于 `debian:13-slim`（Debian 13 Trixie），参考本仓库 `docker/debian/Dockerfile.localization` 规范内置 `TZ=Asia/Shanghai` 并在 `NCS_REGION=cn` 时自动切换至清华 TUNA Debian 镜像源（`https://mirrors.tuna.tsinghua.edu.cn/debian` + 官方 `security.debian.org`）；也可直接通过 `--base-image debian:13-slim-localization`（`--build-arg BASE_IMAGE=debian:13-slim-localization`）基于已构建的本地化基础镜像构建。不使用 Ubuntu，不依赖任何 GUI 工具或外部 Docker Hub BuildKit 前端镜像。
 - **官方安装链**：使用 Nordic 官方 Linux `nrfutil`（下载时强制校验 TLS 与 Artifactory `X-Checksum-Sha256` 响应头）安装 `sdk-manager`，再通过 `nrfutil sdk-manager install <NCS_VERSION> --install-dir /opt/ncs` 安装指定版本的 NCS 与配套官方工具链。不自行覆盖安装 Zephyr、West 或 ARM GCC。
 - **目录结构**：
   ```text
@@ -54,7 +54,7 @@
 
 ```bash
 # 直接基于仓库内预构建的 debian:13-slim-localization 构建
-# (先执行: docker build --platform linux/amd64 -f ../debian/13/Dockerfile.13-slim-localization -t debian:13-slim-localization ../debian/13)
+# (先执行: docker build --platform linux/amd64 -f ../debian/Dockerfile.localization -t debian:13-slim-localization ../debian)
 ./scripts/build.sh v3.4.1 --base-image debian:13-slim-localization
 
 # 指定下载区域（默认 cn；使用 global 或空值回退全球默认源）
