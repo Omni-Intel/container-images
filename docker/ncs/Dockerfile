@@ -1,6 +1,7 @@
-ARG BASE_IMAGE=debian:13-slim
+ARG BASE_IMAGE=debian:13-slim-localization
 
 FROM ${BASE_IMAGE} AS base
+WORKDIR /
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -52,33 +53,16 @@ RUN set -eux; \
         exit 1; \
     fi
 
-# 2. Configure Debian 13 APT mirror (aligned with docker/debian/Dockerfile.localization)
-#    and install minimal required runtime/build support packages.
+# 2. Inherit APT sources unless an explicit main mirror is requested.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     set -eux; \
     rm -f /etc/apt/apt.conf.d/docker-clean; \
-    mirror="${APT_MIRROR}"; \
-    if [ -z "${mirror}" ] && [ "${NCS_REGION}" = "cn" ]; then \
-        mirror="https://mirrors.tuna.tsinghua.edu.cn/debian"; \
-    fi; \
-    if [ -n "${mirror}" ] && [ -f /etc/apt/sources.list.d/debian.sources ] && ! grep -qF "${mirror}" /etc/apt/sources.list.d/debian.sources; then \
-        apt-get update -qq; \
-        apt-get install -qq -y --no-install-recommends apt-transport-https ca-certificates; \
-        cp /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list.d/debian.sources.bak; \
-        printf '%s\n' \
-            'Types: deb' \
-            "URIs: ${mirror}" \
-            'Suites: trixie trixie-updates trixie-backports' \
-            'Components: main contrib non-free non-free-firmware' \
-            'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
-            '' \
-            'Types: deb' \
-            'URIs: https://security.debian.org/debian-security' \
-            'Suites: trixie-security' \
-            'Components: main contrib non-free non-free-firmware' \
-            'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
-            > /etc/apt/sources.list.d/debian.sources; \
+    if [[ -n "$APT_MIRROR" ]]; then \
+        if [[ ! -s /etc/ssl/certs/ca-certificates.crt ]]; then \
+            apt-get update -qq; apt-get install -y --no-install-recommends ca-certificates; \
+        fi; \
+        sed -i "0,/^URIs: /s|^URIs: .*|URIs: $APT_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
     fi; \
     apt-get update -qq; \
     apt-get install -qq -y --no-install-recommends \

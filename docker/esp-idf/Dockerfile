@@ -1,12 +1,16 @@
-ARG BASE_IMAGE=debian:13-slim
+ARG BASE_IMAGE=debian:13-slim-localization
 FROM ${BASE_IMAGE} AS base
+WORKDIR /
 SHELL ["/bin/bash", "-eo", "pipefail", "-c"]
 ENV LANG=C.UTF-8 TZ=Asia/Shanghai IDF_PATH=/opt/esp/idf IDF_TOOLS_PATH=/opt/esp/tools
 
 ARG APT_MIRROR
 RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     if [[ -n "$APT_MIRROR" ]]; then \
-        sed -i "s|http://deb.debian.org/debian$|$APT_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
+        if [[ ! -s /etc/ssl/certs/ca-certificates.crt ]]; then \
+            apt-get update -qq; apt-get install -y --no-install-recommends ca-certificates; \
+        fi; \
+        sed -i "0,/^URIs: /s|^URIs: .*|URIs: $APT_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
     fi; \
     apt-get update -qq; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \

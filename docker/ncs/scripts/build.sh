@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTEXT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 IMAGE_NAME="${IMAGE_NAME:-ncs}"
-BASE_IMAGE="${BASE_IMAGE:-debian:13-slim}"
+BASE_IMAGE="${BASE_IMAGE:-debian:13-slim-localization}"
 REGISTRY_REPO="${REGISTRY_REPO:-172.16.4.2:5000/toolchain/ncs}"
 NCS_VERSION=""
 NCS_REGION="${NCS_REGION:-cn}"
@@ -29,9 +29,9 @@ Arguments:
   <NCS_VERSION>                  Official NCS version tag with leading 'v' (e.g. v3.4.1)
 
 Options:
-  --base-image <IMAGE>           Base image (default: debian:13-slim; e.g. debian:13-slim-localization)
+  --base-image <IMAGE>           Base image (default: debian:13-slim-localization)
   --region <REGION>              Nordic download region (default: cn; use 'global' or '' for default)
-  --apt-mirror <URL>             Override Debian APT mirror URL (default: TUNA when region=cn)
+  --apt-mirror <URL>             Override Debian APT mirror URL (default: inherited from base image)
   --bundle-id <BUNDLE_ID>        Pin/verify official Toolchain Bundle ID
   --uid <UID>                    Non-root user UID inside image (default: 1000)
   --gid <GID>                    Non-root user GID inside image (default: 1000)

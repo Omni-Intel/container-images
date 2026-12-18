@@ -1,0 +1,50 @@
+ARG CUDA_VERSION=12.8.1
+FROM nvcr.io/nvidia/cuda:${CUDA_VERSION}-cudnn-devel-ubi9
+
+LABEL maintainer="lapluis"
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+ARG PYTHON_VERSION=3.13
+ARG TORCH_BACKEND=cu128
+ARG UV_COMPILE_BYTECODE=1
+
+ENV TZ=Asia/Shanghai \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    UV_NO_BUILD_ISOLATION=1 \
+    UV_COMPILE_BYTECODE=${UV_COMPILE_BYTECODE} \
+    UV_LINK_MODE="copy" \
+    UV_TORCH_BACKEND="${TORCH_BACKEND}" \
+    UV_CACHE_DIR="/opt/uv/cache" \
+    UV_PYTHON_BIN_DIR="/opt/uv/bin" \
+    UV_PYTHON_INSTALL_DIR="/opt/uv/python" \
+    UV_PYTHON_CACHE_DIR="/opt/uv/cache/python" \
+    UV_DEFAULT_INDEX="https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple" \
+    PATH="/opt/python3/bin:$PATH"
+
+RUN uv venv /opt/python3 --python "${PYTHON_VERSION}"
+
+RUN --mount=type=cache,target=/opt/uv/cache \
+    uv pip install ninja "pip; python_version == '3.13'" "setuptools<82" wheel
+
+RUN --mount=type=cache,target=/opt/uv/cache \
+    uv pip install maturin puccinialin ipdb pre-commit rootutils
+
+RUN --mount=type=cache,target=/opt/uv/cache \
+    uv pip install hydra-core hydra-colorlog hydra-optuna-sweeper openpyxl seaborn nibabel zstandard
+
+RUN --mount=type=cache,target=/opt/uv/cache \
+    uv pip install "torch==2.10" "torchvision==0.25" "torchaudio==2.10" \
+        --index-url "https://download.pytorch.org/whl/${UV_TORCH_BACKEND}"
+
+RUN --mount=type=cache,target=/opt/uv/cache \
+    uv pip install datasets einops fvcore neptune neptune-scale nvidia-ml-py \
+        "numba==0.61.2; python_version == '3.13'" \
+        pytorch_lightning thop timm torchsummary "transformers<5" wandb
+
+ARG MAX_JOBS=2
+RUN --mount=type=cache,target=/opt/uv/cache \
+    MAX_JOBS="${MAX_JOBS}" uv pip install flash-attn "mamba-ssm[causal-conv1d]" monai "vllm==0.18"
+
+WORKDIR /app

@@ -1,52 +1,10 @@
+ARG BASE_IMAGE=debian:13-slim-base
+FROM ${BASE_IMAGE}
 
-FROM debian:13-slim
+ENV HF_ENDPOINT=https://hf-mirror.com
 
-LABEL maintainer="lapluis"
-
-ENV TZ=Asia/Shanghai \
-    DEBIAN_FRONTEND=noninteractive \
-    HF_ENDPOINT=https://hf-mirror.com
-
-# Configure Debian mirrors
 RUN apt-get update -qq && \
-    apt-get install -qq -y --no-install-recommends \
-    apt-transport-https ca-certificates && \
-    cp /etc/apt/sources.list.d/debian.sources \
-    /etc/apt/sources.list.d/debian.sources.bak && \
-    cat <<'EOF' > /etc/apt/sources.list.d/debian.sources
-Types: deb
-URIs: https://mirrors.tuna.tsinghua.edu.cn/debian
-Suites: trixie trixie-updates trixie-backports
-Components: main contrib non-free non-free-firmware
-Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
-
-Types: deb
-URIs: https://security.debian.org/debian-security
-Suites: trixie-security
-Components: main contrib non-free non-free-firmware
-Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
-EOF
-
-# Install system utilities and dependencies
-RUN apt-get update -qq && \
-    apt-get install -qq -y --no-install-recommends \
-    apt-utils \
-    bash \
-    curl \
-    wget \
-    aria2 \
-    jq \
-    git \
-    git-annex \
-    zstd \
-    xz-utils \
-    pigz \
-    procps \
-    htop \
-    ncdu \
-    vim \
-    nano \
-    unzip && \
+    apt-get install -qq -y --no-install-recommends bash aria2 jq git-annex unzip && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
@@ -54,24 +12,12 @@ RUN apt-get update -qq && \
 ENV BUN_INSTALL=/root/.bun
 ENV PATH="${BUN_INSTALL}/bin:${PATH}"
 
-# Install Bun and nemar-cli
-RUN curl -fsSL https://bun.sh/install | bash && \
+# The Bun installer uses GITHUB as its release mirror.
+ARG GITHUB=https://github.com
+RUN curl -fsSL https://bun.sh/install -o /tmp/install-bun.sh && \
+    bash /tmp/install-bun.sh && rm /tmp/install-bun.sh && \
     bun --version && \
     bun install -g nemar-cli
-
-# Configure Bash
-RUN cat <<'EOF' > /root/.bashrc
-export LS_OPTIONS='--color=auto'
-eval "$(dircolors -b)"
-
-alias ls='ls $LS_OPTIONS'
-alias ll='ls $LS_OPTIONS -lh'
-alias l='ls $LS_OPTIONS -lA'
-
-alias rm='rm -i'
-alias cp='cp -i'
-alias mv='mv -i'
-EOF
 
 WORKDIR /data
 

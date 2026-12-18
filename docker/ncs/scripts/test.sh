@@ -37,7 +37,7 @@ oci_desc="$(docker image inspect --format '{{index .Config.Labels "org.openconta
 oci_ver="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "${IMAGE}")"
 oci_base="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.base.name"}}' "${IMAGE}")"
 echo "OCI base:        ${oci_base}"
-test "${oci_base}" = "${BASE_IMAGE:-debian:13-slim}"
+test "${oci_base}" = "${BASE_IMAGE:-debian:13-slim-localization}"
 echo "OCI title:       ${oci_title}"
 echo "OCI description: ${oci_desc}"
 echo "OCI version:     ${oci_ver}"

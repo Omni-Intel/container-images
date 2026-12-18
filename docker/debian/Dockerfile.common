@@ -1,6 +1,5 @@
-FROM debian:13-slim-base
-
-LABEL maintainer="lapluis"
+ARG BASE_IMAGE=debian:13-slim-base
+FROM ${BASE_IMAGE}
 
 RUN apt-get update -qq && \
     apt-get install -qq -y --no-install-recommends nvtop tmux screen && \

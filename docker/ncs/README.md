@@ -1,10 +1,10 @@
 # nRF Connect SDK (NCS) Docker 工具链镜像
 
-基于 `debian:13-slim`（`linux/amd64`）构建的单版本 nRF Connect SDK（NCS）命令行编译与 CI/CD 工具链镜像，通过 Nordic 官方 `nrfutil` 与 `sdk-manager` 安装完整 SDK、Zephyr RTOS、West Workspace、MCUboot、nrfx/ESB 及对应官方 Toolchain Bundle，支持开箱即用与完全离线固件编译。
+基于 `debian:13-slim-localization`（`linux/amd64`）构建的单版本 nRF Connect SDK（NCS）命令行编译与 CI/CD 工具链镜像，通过 Nordic 官方 `nrfutil` 与 `sdk-manager` 安装完整 SDK、Zephyr RTOS、West Workspace、MCUboot、nrfx/ESB 及对应官方 Toolchain Bundle，支持开箱即用与完全离线固件编译。
 
 ## 1. 镜像设计说明
 
-- **基础镜像与本地化**：默认基于 `debian:13-slim`（Debian 13 Trixie），参考本仓库 `docker/debian/Dockerfile.localization` 规范内置 `TZ=Asia/Shanghai` 并在 `NCS_REGION=cn` 时自动切换至清华 TUNA Debian 镜像源（`https://mirrors.tuna.tsinghua.edu.cn/debian` + 官方 `security.debian.org`）；也可直接通过 `--base-image debian:13-slim-localization`（`--build-arg BASE_IMAGE=debian:13-slim-localization`）基于已构建的本地化基础镜像构建。不使用 Ubuntu，不依赖任何 GUI 工具或外部 Docker Hub BuildKit 前端镜像。
+- **基础镜像与本地化**：默认继承 [localization](../debian/Dockerfile.localization) 的清华 TUNA 主源、Debian 安全更新源和证书。`NCS_REGION` 仅控制 Nordic SDK 下载区域。
 - **官方安装链**：使用 Nordic 官方 Linux `nrfutil`（下载时强制校验 TLS 与 Artifactory `X-Checksum-Sha256` 响应头）安装 `sdk-manager`，再通过 `nrfutil sdk-manager install <NCS_VERSION> --install-dir /opt/ncs` 安装指定版本的 NCS 与配套官方工具链。不自行覆盖安装 Zephyr、West 或 ARM GCC。
 - **目录结构**：
   ```text
@@ -44,6 +44,12 @@
 
 ## 4. 构建命令
 
+在仓库根目录执行 `docker buildx bake --load ncs` 会自动构建 `localization` 父镜像。若使用下方脚本或直接运行 `docker build`，请先在 `docker/ncs` 目录执行以下命令加载父镜像。
+
+```bash
+docker build --platform linux/amd64 -f ../debian/Dockerfile.localization -t debian:13-slim-localization ../debian
+```
+
 ### 4.1 使用辅助脚本构建（推荐）
 
 ```bash
@@ -53,9 +59,8 @@
 常用参数：
 
 ```bash
-# 直接基于仓库内预构建的 debian:13-slim-localization 构建
-# (先执行: docker build --platform linux/amd64 -f ../debian/Dockerfile.localization -t debian:13-slim-localization ../debian)
-./scripts/build.sh v3.4.1 --base-image debian:13-slim-localization
+# 可选：改用官方 Debian 父镜像及其软件源
+./scripts/build.sh v3.4.1 --base-image debian:13-slim
 
 # 指定下载区域（默认 cn；使用 global 或空值回退全球默认源）
 ./scripts/build.sh v3.4.1 --region cn
@@ -82,10 +87,10 @@ DOCKER_BUILDKIT=1 docker build \
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `BASE_IMAGE` | `debian:13-slim` | 基础镜像；可设为 `debian:13-slim-localization` 直接复用本仓库本地化基础镜像 |
+| `BASE_IMAGE` | `debian:13-slim-localization` | Debian 13 基础镜像 |
 | `NCS_VERSION` | *(必填，无默认)* | 官方 NCS 版本号，必须含 `v` 前缀（如 `v3.4.1`） |
 | `NCS_REGION` | `cn` | `nrfutil sdk-manager install --region` 参数；设为 `global` 或空值使用默认源 |
-| `APT_MIRROR` | `""` | 可选，覆盖 Debian APT 镜像源（`NCS_REGION=cn` 且基础镜像未配置时默认使用 TUNA） |
+| `APT_MIRROR` | `""` | 覆盖父镜像的 Debian 主源，保留安全更新源 |
 | `NCS_TOOLCHAIN_BUNDLE_ID` | `""` | 可选，校验实际安装的官方 Toolchain Bundle ID 是否匹配 |
 | `NCS_USER` / `NCS_UID` / `NCS_GID` | `ncs` / `1000` / `1000` | 默认运行用户及其 UID/GID |
 | `NRFUTIL_SHA256` | `""` | 可选，显式锁定 `nrfutil` SHA256；未设时自动校验官方 `X-Checksum-Sha256` 响应头 |
@@ -215,6 +220,8 @@ docker push 172.16.4.2:5000/toolchain/ncs:v3.4.1
 4. **镜像体积显示差异**：在启用 containerd 镜像存储的 Docker Desktop 上，`docker images` 显示的总内容体积包含压缩层与展开元数据，实际文件系统展开体积以 `docker history` / 容器内 `du` 为准。
 
 ## 10. 实际构建与测试结果（NCS `v3.4.1`）
+
+以下记录来自切换到 `localization` 之前的构建。
 
 ### 10.1 镜像与版本实测数据
 

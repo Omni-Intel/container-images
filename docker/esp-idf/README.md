@@ -4,6 +4,12 @@
 
 ## 构建与验证
 
+在仓库根目录执行 `docker buildx bake --load esp-idf` 会自动构建 `localization` 父镜像。若使用下方脚本或直接运行 `docker build`，请先在 `docker/esp-idf` 目录执行以下命令加载父镜像。
+
+```bash
+docker build --platform linux/amd64 -f ../debian/Dockerfile.localization -t debian:13-slim-localization ../debian
+```
+
 ```bash
 bash scripts/build.sh v6.1.1
 docker run --rm esp-idf:v6.1.1 idf.py --version
@@ -38,7 +44,7 @@ bash scripts/build.sh v6.1.1 --registry-tag
 
 | 环境变量 | 默认值 | 用途 |
 | --- | --- | --- |
-| `BASE_IMAGE` | `debian:13-slim` | Debian 基础镜像 |
+| `BASE_IMAGE` | `debian:13-slim-localization` | 可通过 `BASE_IMAGE=debian:13-slim` 改用官方镜像 |
 | `APT_MIRROR` | 空 | 替换 Debian 主源，保留安全更新源 |
 | `IDF_GITHUB_ASSETS` | `dl.espressif.cn/github_assets` | 覆盖发布包和工具下载站，设为空字符串可直连 GitHub |
 | `IDF_TARGETS` | `all` | 安装目标，多个芯片以逗号分隔 |
