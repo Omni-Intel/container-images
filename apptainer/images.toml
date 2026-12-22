@@ -18,3 +18,9 @@ versioned = true
 [esp-idf]
 definition = "esp-idf.def"
 versioned = true
+
+[arm-gnu]
+versioned = true
+
+[wch-riscv-gcc]
+versioned = true

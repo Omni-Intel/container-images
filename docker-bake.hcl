@@ -77,7 +77,7 @@ target "download-tools" {
 }
 
 group "toolchains" {
-  targets = ["esp-idf", "ncs"]
+  targets = ["esp-idf", "ncs", "arm-gnu", "wch-riscv-gcc"]
 }
 
 target "_toolchain" {
@@ -136,4 +136,26 @@ target "vanilla-cu128" {
     MAX_JOBS            = "2"
   }
   tags = ["vanilla:cu128-py313"]
+}
+
+target "arm-gnu" {
+  inherits = ["_toolchain"]
+  context = "docker/cross"
+  target = "arm"
+  args = {
+    URL = "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz"
+    SHA256 = "62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823"
+  }
+  tags = ["arm-gnu:v14.2.1"]
+}
+
+target "wch-riscv-gcc" {
+  inherits = ["_toolchain"]
+  context = "docker/cross"
+  target = "wch"
+  args = {
+    URL = "https://codeload.github.com/Community-PIO-CH32V/toolchain-riscv-linux/tar.gz/fde267fb356efc11dee4c48ea58a1fd6dc787603"
+    SHA256 = "b32fa4606e2c5bea4e3572cf74ff25eb2b444ab518650529551e03dae78dbbcd"
+  }
+  tags = ["wch-riscv-gcc:v12.2.0"]
 }

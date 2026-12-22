@@ -7,13 +7,14 @@ Omni-Intel 维护的容器镜像构建文件与测试脚本，覆盖 Debian 基�
 | 目录 | 用途 |
 | --- | --- |
 | [Debian 13](docker/debian/) | 构建基础镜像、通用工具环境及 Slurm、图像处理等专用镜像 |
+| [Arm GNU 和 WCH RISC-V](docker/cross/) | 交叉编译 Cortex-M33 和 CH585 固件，提供 CMake、Ninja 和 Python 测试依赖 |
 | [ESP-IDF](docker/esp-idf/README.md) | 编译 ESP 系列固件，验证离线构建和编译缓存 |
 | [nRF Connect SDK](docker/ncs/README.md) | 使用 Nordic SDK、Zephyr 和配套工具链编译固件 |
 | [NGC / CUDA](docker/ngc/) | 构建基于 NVIDIA CUDA 的 Python 环境，包括 MNE 和 PyTorch 相关镜像 |
 
 ## Apptainer
 
-[Apptainer 构建与使用](apptainer/README.md)覆盖 HFD、NEMAR CLI、ArgyllCMS、Image Tools、Download Tools、NCS 和 ESP-IDF。在 Linux 构建机上运行以下命令，生成的 SIF 可复制到没有 Docker 的计算节点。
+[Apptainer 构建与使用](apptainer/README.md)覆盖 HFD、NEMAR CLI、ArgyllCMS、Image Tools、Download Tools、NCS、ESP-IDF、Arm GNU 和 WCH RISC-V。在 Linux 构建机上运行以下命令，生成的 SIF 可复制到没有 Docker 的计算节点。
 
 ```bash
 apptainer/scripts/build.py --all
@@ -71,6 +72,7 @@ debian:13-slim
     ├── argyllcms      色彩管理工具（默认下载 x86_64 版）
     │   └── image-tools
     ├── download-tools 另从 Deno 镜像复制 deno
+    ├── cross          Arm GNU 和 WCH RISC-V 工具链（toolchains 组）
     ├── esp-idf        ESP-IDF 工具链（toolchains 组）
     └── ncs            Nordic 工具链（toolchains 组）
 ```

@@ -14,7 +14,7 @@ apptainer/scripts/test.sh apptainer/output/*.sif
 # 复用已加载的 Docker 镜像，跳过 Docker 构建
 apptainer/scripts/build.py --local ncs esp-idf
 
-# 在独立目录生成并测试全部七个镜像
+# 在独立目录生成并测试全部镜像
 apptainer/scripts/build.py --all --output-dir apptainer/output/release
 apptainer/scripts/test.sh apptainer/output/release/*.sif
 ```
@@ -34,6 +34,8 @@ SDK 解包和压缩需要较多临时空间。可将 `APPTAINER_TMPDIR`（构建
 | `argyllcms.sif` | `apptainer exec argyllcms.sif colprof -?` |
 | `image-tools.sif` | `apptainer exec image-tools.sif magick -version` |
 | `download-tools.sif` | `apptainer exec download-tools.sif openneuro --help` |
+| `arm-gnu_v14.2.1.sif` | `apptainer exec arm-gnu_v14.2.1.sif arm-none-eabi-gcc --version` |
+| `wch-riscv-gcc_v12.2.0.sif` | `apptainer exec wch-riscv-gcc_v12.2.0.sif riscv-wch-elf-gcc --version` |
 | `ncs_v3.4.1.sif` | `apptainer run ncs_v3.4.1.sif west --version` |
 | `esp-idf_v6.1.1.sif` | `apptainer run esp-idf_v6.1.1.sif idf.py --version` |
 
