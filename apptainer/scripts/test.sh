@@ -42,6 +42,23 @@ for image in "$@"; do
                 openneuro --help
                 git-annex-remote-openneuro --help'
             ;;
+        arm-gnu_*.sif|wch-riscv-gcc_*.sif)
+            apptainer run "${opts[@]}" python3 -B -c 'import hashlib, lzma, tarfile'
+            apptainer exec "${opts[@]}" bash -ec '
+                case "$1" in
+                    arm-gnu_*) prefix=arm-none-eabi; flags=(-mcpu=cortex-m33 -mthumb)
+                        python3 -c "import cryptography, elftools, unicorn" ;;
+                    wch-*) prefix=riscv-wch-elf; flags=(-march=rv32imac -mabi=ilp32)
+                        test -x "$WCH_TOOLCHAIN_BIN/$prefix-gcc" ;;
+                esac
+                test "$("$prefix-gcc" -dumpfullversion)" = "${1#*_v}"
+                echo "void _start(void) { for (;;) {} }" > test.c
+                "$prefix-gcc" "${flags[@]}" -nostdlib -Wl,-e,_start test.c -o test.elf
+                "$prefix-nm" test.elf | grep " T _start"
+                "$prefix-objcopy" -O binary test.elf test.bin
+                test -s test.bin
+            ' bash "${name%.sif}"
+            ;;
         ncs_*.sif)
             apptainer run "${opts[@]}" bash -ec '
                 west build -b nrf52840dk/nrf52840 -d /workspace/build "$ZEPHYR_BASE/samples/hello_world"'
