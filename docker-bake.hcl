@@ -160,6 +160,8 @@ target "wch-riscv-gcc" {
   args = {
     URL = "https://codeload.github.com/Community-PIO-CH32V/toolchain-riscv-linux/tar.gz/fde267fb356efc11dee4c48ea58a1fd6dc787603"
     SHA256 = "b32fa4606e2c5bea4e3572cf74ff25eb2b444ab518650529551e03dae78dbbcd"
+    EVT_URL = "https://codeload.github.com/openwch/ch585/tar.gz/bd4cc37d2089bad2ca132a433755ecb0b0d1438e"
+    EVT_SHA256 = "9e3d8d5baaee7ca371e6b1b44b00441af137fae61944be3ccfb6bdb9ebd8ff7d"
   }
   tags = ["wch-riscv-gcc:v12.2.0"]
 }

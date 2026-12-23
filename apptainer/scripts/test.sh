@@ -49,7 +49,8 @@ for image in "$@"; do
                     arm-gnu_*) prefix=arm-none-eabi; flags=(-mcpu=cortex-m33 -mthumb)
                         python3 -c "import cryptography, elftools, unicorn" ;;
                     wch-*) prefix=riscv-wch-elf; flags=(-march=rv32imac -mabi=ilp32)
-                        test -x "$WCH_TOOLCHAIN_BIN/$prefix-gcc" ;;
+                        test -x "$WCH_TOOLCHAIN_BIN/$prefix-gcc"
+                        /usr/local/bin/test-wch ;;
                 esac
                 test "$("$prefix-gcc" -dumpfullversion)" = "${1#*_v}"
                 echo "void _start(void) { for (;;) {} }" > test.c
