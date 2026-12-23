@@ -47,9 +47,11 @@ for image in "$@"; do
             apptainer exec "${opts[@]}" bash -ec '
                 case "$1" in
                     arm-gnu_*) prefix=arm-none-eabi; flags=(-mcpu=cortex-m33 -mthumb)
+                        test-ccache arm
                         python3 -c "import cryptography, elftools, unicorn" ;;
                     wch-*) prefix=riscv-wch-elf; flags=(-march=rv32imac -mabi=ilp32)
                         test -x "$WCH_TOOLCHAIN_BIN/$prefix-gcc"
+                        test-ccache wch
                         /usr/local/bin/test-wch ;;
                 esac
                 test "$("$prefix-gcc" -dumpfullversion)" = "${1#*_v}"

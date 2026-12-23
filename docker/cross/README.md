@@ -8,10 +8,16 @@ apptainer/scripts/test.sh apptainer/output/{arm-gnu_v14.2.1,wch-riscv-gcc_v12.2.
 ```
 
 - Arm 使用 [Arm GNU Toolchain 14.2.Rel1](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 的 x86_64 Linux 归档。CMake 配置时指定 `-DCMAKE_C_COMPILER=arm-none-eabi-gcc -DCMAKE_ASM_COMPILER=arm-none-eabi-gcc`。镜像保留宿主 GCC，供原生测试使用。
-- WCH 使用 [Community-PIO-CH32V 的 Linux GCC12 包](https://github.com/Community-PIO-CH32V/toolchain-riscv-linux/tree/fde267fb356efc11dee4c48ea58a1fd6dc787603)，提供 `WCH_TOOLCHAIN_BIN=/opt/cross/bin`。Linux 命令使用 `riscv-wch-elf-` 前缀，无 `.exe` 后缀。镜像内置 [WCH CH585 EVT v1.9](https://github.com/openwch/ch585/tree/bd4cc37d2089bad2ca132a433755ecb0b0d1438e/EVT/EXAM)，不含 PowerShell 和烧录工具。
+- WCH 使用 [Community-PIO-CH32V 的 Linux GCC12 包](https://github.com/Community-PIO-CH32V/toolchain-riscv-linux/tree/fde267fb356efc11dee4c48ea58a1fd6dc787603)，提供 `WCH_TOOLCHAIN_BIN=/opt/wch/ccache-bin`。Linux 命令使用 `riscv-wch-elf-` 前缀，无 `.exe` 后缀。镜像内置 [WCH CH585 EVT v1.9](https://github.com/openwch/ch585/tree/bd4cc37d2089bad2ca132a433755ecb0b0d1438e/EVT/EXAM)，不含 PowerShell 和烧录工具。
 - 下载地址和 SHA-256 固定在 [docker-bake.hcl](../../docker-bake.hcl)。可将归档以对应的小写 SHA-256 命名放在本目录，构建时优先读取并校验。更新工具链时同步修改版本标签、校验值和 Dockerfile 中的版本检查。
 
 测试在隔离的工作目录编译、链接最小程序，检查符号和二进制输出。Arm 测试还检查 Python 的 Unicorn、pyelftools、cryptography 模块。
+
+## 编译缓存
+
+Arm 镜像为 CMake 的 C 和 C++ 编译设置 ccache launcher。WCH 项目通过 `$WCH_TOOLCHAIN_BIN/riscv-wch-elf-gcc` 调用 ccache，实际 GCC 仍在 `/opt/cross/bin`，其余工具直接链接到原工具链。只调用 PATH 中的裸 GCC 会跳过缓存。
+
+跨任务复用时将可写目录挂到 `/ccache` 并设置 `CCACHE_DIR=/ccache`。按项目和工具链版本分开管理，保持容器内源码和构建路径稳定。设置 `CCACHE_DISABLE=1` 可临时关闭。Docker 构建和 SIF 测试均运行 `test-ccache arm` 或 `test-ccache wch`，用独立临时目录验证重新编译命中缓存且目标文件一致。
 
 ## WCH CH585 SDK
 

@@ -1,6 +1,6 @@
 FROM debian:13-slim-localization AS base
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl xz-utils git make gcc libc6-dev cmake ninja-build \
+    ca-certificates curl xz-utils git make gcc ccache libc6-dev cmake ninja-build \
     python3 python-is-python3 python3-cryptography python3-pyelftools python3-unicorn \
     && rm -rf /var/lib/apt/lists/*
 
@@ -18,10 +18,13 @@ RUN --mount=type=bind,target=/input set -eu; \
 FROM base AS toolchain
 COPY --from=unpack /opt/cross /opt/cross
 ENV PATH="/opt/cross/bin:${PATH}"
+COPY --chmod=755 test-ccache.sh /usr/local/bin/test-ccache
 WORKDIR /workspace
 
 FROM toolchain AS arm
-RUN test "$(arm-none-eabi-gcc -dumpfullversion)" = 14.2.1
+ENV CMAKE_C_COMPILER_LAUNCHER=ccache \
+    CMAKE_CXX_COMPILER_LAUNCHER=ccache
+RUN test "$(arm-none-eabi-gcc -dumpfullversion)" = 14.2.1 && test-ccache arm
 
 FROM base AS ch585-evt
 ARG EVT_URL
@@ -38,14 +41,22 @@ RUN --mount=type=bind,target=/input set -eu; \
     chmod -R a+rX,a-w /sdk
 
 FROM toolchain AS wch
-ENV WCH_TOOLCHAIN_BIN=/opt/cross/bin \
+ENV WCH_TOOLCHAIN_BIN=/opt/wch/ccache-bin \
     WCH_SDK_ROOT=/opt/wch/sdk/CH585EVT/v1.9 \
     WCH_LIBRARY_DIR=/wch-libraries
 COPY --from=ch585-evt /sdk/ ${WCH_SDK_ROOT}/
 COPY --chmod=755 test-wch.sh /usr/local/bin/test-wch
 RUN set -eu; \
     test "$(riscv-wch-elf-gcc -dumpfullversion)" = 12.2.0; \
-    mkdir "$WCH_LIBRARY_DIR"; \
+    mkdir "$WCH_LIBRARY_DIR" "$WCH_TOOLCHAIN_BIN"; \
+    for tool in /opt/cross/bin/*; do \
+        if [ "${tool##*/}" = riscv-wch-elf-gcc ]; then \
+            ln -s /usr/bin/ccache "$WCH_TOOLCHAIN_BIN/riscv-wch-elf-gcc"; \
+        else \
+            ln -s "$tool" "$WCH_TOOLCHAIN_BIN/"; \
+        fi; \
+    done; \
     ln -s "$WCH_SDK_ROOT/EVT/EXAM/SRC/StdPeriphDriver/libISP585.a" "$WCH_LIBRARY_DIR/"; \
     ln -s "$WCH_SDK_ROOT/EVT/EXAM/BLE/LIB/libCH58xBLE.a" "$WCH_LIBRARY_DIR/"; \
-    test-wch
+    test-wch; \
+    test-ccache wch

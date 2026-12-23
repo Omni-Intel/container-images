@@ -1,5 +1,6 @@
 *
 !Dockerfile
 !test-wch.sh
+!test-ccache.sh
 !README.md
 !.gitignore
