@@ -84,6 +84,17 @@ DOCKER_BUILDKIT=1 docker build \
     .
 ```
 
+默认从 `HAL_STM32_REPO` 获取固定提交，失败后每隔 10 秒重试一次，最多尝试三次。如果构建机无法连接 GitHub，可在 `docker/ncs` 目录指定可信的本地 Git 仓库。
+
+```bash
+docker buildx build --load --platform linux/amd64 \
+    --build-arg NCS_VERSION=v3.4.1 \
+    --build-context hal-stm32-src=/path/to/hal_stm32 \
+    -t ncs:v3.4.1 .
+```
+
+本地目录必须包含独立的 `.git/` 和 `HAL_STM32_COMMIT` 指定的提交。构建只从 Git 对象取出该提交，忽略工作区改动。缺少仓库或提交时构建失败。此选项只替代 HAL 下载，首次安装 NCS 本身仍需联网。更换 HAL 提交可以沿用 SDK 安装层缓存。
+
 支持的 Build ARG：
 
 | 参数 | 默认值 | 说明 |

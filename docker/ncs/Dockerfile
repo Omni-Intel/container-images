@@ -14,8 +14,6 @@ ARG NCS_UID=1000
 ARG NCS_GID=1000
 ARG NRFUTIL_URL="https://files.nordicsemi.com/artifactory/swtools/external/nrfutil/executables/x86_64-unknown-linux-gnu/nrfutil"
 ARG NRFUTIL_SHA256=""
-ARG HAL_STM32_REPO="https://github.com/zephyrproject-rtos/hal_stm32.git"
-ARG HAL_STM32_COMMIT="c9550199186236d610092f4005f8c9bae2a6bfcf"
 ARG RUN_SMOKE_TEST=1
 ARG SMOKE_TEST_BOARD="nrf52840dk/nrf52840"
 
@@ -31,7 +29,6 @@ ENV TZ=Asia/Shanghai \
     NCS_DIR="/opt/ncs" \
     NCS_ROOT="/opt/ncs/${NCS_VERSION}" \
     ZEPHYR_BASE="/opt/ncs/${NCS_VERSION}/zephyr" \
-    HAL_STM32_PATH="/extra/hal_stm32" \
     BASH_ENV="/opt/ncs/env.sh" \
     ENV="/opt/ncs/env.sh" \
     CCACHE_DIR="/home/${NCS_USER}/.cache/ccache" \
@@ -213,7 +210,6 @@ RUN set -eux; \
         echo 'export NCS_DIR="/opt/ncs"'; \
         echo "export NCS_ROOT=\"/opt/ncs/${NCS_VERSION}\""; \
         echo "export ZEPHYR_BASE=\"/opt/ncs/${NCS_VERSION}/zephyr\""; \
-        echo 'export HAL_STM32_PATH="${HAL_STM32_PATH:-/extra/hal_stm32}"'; \
         echo "export NCS_TOOLCHAIN_BUNDLE_ID=\"${bundle_id}\""; \
         echo "export NCS_TOOLCHAIN_DIR=\"${toolchain_path}\""; \
         cat "${raw_env}"; \
@@ -275,13 +271,20 @@ RUN set -eux; \
 # ============================================================================
 # Standalone STM32 HAL stage: fetch pinned hal_stm32 with its own .git metadata
 # in a separate layer so HAL pin updates do not invalidate the NCS installer.
+# Override the empty hal-stm32-src context (--build-context hal-stm32-src=...)
+# to seed from a verified local Git checkout when GitHub is unreachable.
 # ============================================================================
+FROM scratch AS hal-stm32-src
+# Only the default context has this marker. Reject incomplete local checkouts.
+WORKDIR /.use-remote
+
 FROM base AS hal-stm32
 
 ARG HAL_STM32_REPO="https://github.com/zephyrproject-rtos/hal_stm32.git"
 ARG HAL_STM32_COMMIT="c9550199186236d610092f4005f8c9bae2a6bfcf"
 
-RUN set -eux; \
+RUN --mount=type=bind,from=hal-stm32-src,source=.,target=/tmp/hal-stm32-src \
+    set -eux; \
     umask 022; \
     if [[ ! "${HAL_STM32_COMMIT}" =~ ^[0-9a-fA-F]{40}$ ]]; then \
         echo "ERROR: HAL_STM32_COMMIT must be a 40-character Git SHA, got: '${HAL_STM32_COMMIT}'." >&2; \
@@ -290,7 +293,19 @@ RUN set -eux; \
     hal_dir="/extra/hal_stm32"; \
     mkdir -p "${hal_dir}"; \
     git init -q "${hal_dir}"; \
-    git -C "${hal_dir}" fetch -q --no-tags --depth=1 "${HAL_STM32_REPO}" "${HAL_STM32_COMMIT}"; \
+    if [ -d /tmp/hal-stm32-src/.use-remote ]; then \
+        for attempt in 1 2 3; do \
+            if git -C "${hal_dir}" fetch -q --no-tags --depth=1 "${HAL_STM32_REPO}" "${HAL_STM32_COMMIT}"; then break; fi; \
+            if [ "$attempt" = 3 ]; then exit 1; fi; \
+            sleep 10; \
+        done; \
+    else \
+        if [ ! -d /tmp/hal-stm32-src/.git ]; then \
+            echo "ERROR: hal-stm32-src requires a standalone Git checkout with a .git directory." >&2; \
+            exit 1; \
+        fi; \
+        git -C "${hal_dir}" fetch -q --no-tags --depth=1 /tmp/hal-stm32-src "${HAL_STM32_COMMIT}"; \
+    fi; \
     git -C "${hal_dir}" checkout -q --detach "${HAL_STM32_COMMIT}"; \
     if [ -n "$(find "${hal_dir}" -type l -print -quit)" ]; then \
         echo "ERROR: Unexpected symlink found in ${hal_dir}." >&2; \
@@ -316,6 +331,8 @@ ARG NCS_GID=1000
 ARG HAL_STM32_COMMIT="c9550199186236d610092f4005f8c9bae2a6bfcf"
 ARG RUN_SMOKE_TEST=1
 ARG SMOKE_TEST_BOARD="nrf52840dk/nrf52840"
+
+ENV HAL_STM32_PATH="/extra/hal_stm32"
 
 COPY --from=installer /stage/l1-meta/opt/ncs /opt/ncs
 COPY --from=installer /stage/l2-tc-opt/opt/ncs /opt/ncs

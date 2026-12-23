@@ -1,4 +1,6 @@
 # Sourced by env.sh from Bash and the POSIX tool wrappers.
+export HAL_STM32_PATH="${HAL_STM32_PATH:-/extra/hal_stm32}"
+
 # A numeric docker --user may have no passwd entry (HOME=/).
 if [ -z "${HOME:-}" ] || [ "$HOME" = / ] || [ ! -w "$HOME" ]; then
     HOME=$(mktemp -d /tmp/ncs-home.XXXXXXXX) || return 1

@@ -56,6 +56,14 @@ docker run --rm "${IMAGE}" bash -ec '
 
 # 2. Toolchain integrity check
 section "2. Toolchain Integrity & Version Inspection"
+docker run --rm --network none --entrypoint sh "${IMAGE}" -ec '
+    unset HAL_STM32_PATH
+    . /opt/ncs/env.sh
+    test "$HAL_STM32_PATH" = /extra/hal_stm32
+'
+docker run --rm --network none -e HAL_STM32_PATH=/custom/hal "${IMAGE}" \
+    bash -ec 'test "$HAL_STM32_PATH" = /custom/hal'
+
 docker run --rm "${IMAGE}" bash -ec '
     set -euo pipefail
     echo "NCS_VERSION=${NCS_VERSION}"
