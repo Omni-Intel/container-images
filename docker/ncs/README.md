@@ -18,6 +18,7 @@
   ├── env.sh                   # 由 nrfutil sdk-manager toolchain env 导出的固化环境脚本
   └── entrypoint.sh            # 容器入口脚本（加载环境并执行命令）
 
+  /extra/hal_stm32/            # 固定提交的独立 STM32 HAL 仓库（保留 .git，供跨芯片 STM32 目标离线编译）
   /workspace/                  # 默认工作目录（用于挂载外部固件工程）
   ```
 - **全场景环境初始化**：
@@ -25,9 +26,9 @@
   - 同时通过 `ENTRYPOINT`、`BASH_ENV`、`ENV`、`/etc/profile.d/ncs.sh`、`/etc/bash.bashrc` 及 `/opt/ncs/bin/*` 包装脚本完成覆盖，确保默认入口、交互式 Bash、非交互式 Bash、`docker exec` 以及 CI 覆盖 `--entrypoint` 场景均可直接运行 `west`、`cmake`、`ninja`、`arm-zephyr-eabi-gcc` 等工具。
 - **权限与只读保护**：
   - 默认以非 root 用户 `ncs`（默认 `UID=1000`、`GID=1000`）运行。
-  - `/opt/ncs` 归属 `root:root` 且对非 root 用户只读可执行（不使用 `chmod 777`），防止编译过程中误改 SDK。
-  - 已在系统 Git 配置中设置 `safe.directory = *`，避免非 root 用户读取 `/opt/ncs` 或宿主机挂载目录时触发 Git 所有权告警。
-- **不含范围**：不包含 SEGGER J-Link、OpenOCD、USB/SWD 烧录调试组件、STM32 HAL、GUI、SSH Server 或 Docker-in-Docker。
+  - `/opt/ncs` 与 `/extra/hal_stm32` 归属 `root:root` 且对非 root 用户只读可执行（不使用 `chmod 777`），防止编译过程中误改 SDK 或 HAL。
+  - 已在系统 Git 配置中设置 `safe.directory = *`，避免非 root 用户读取 `/opt/ncs`、`/extra/hal_stm32` 或宿主机挂载目录时触发 Git 所有权告警。
+- **不含范围**：不包含 SEGGER J-Link、OpenOCD、USB/SWD 烧录调试组件、GUI、SSH Server 或 Docker-in-Docker。
 
 ## 2. 支持的平台
 
@@ -94,6 +95,8 @@ DOCKER_BUILDKIT=1 docker build \
 | `NCS_TOOLCHAIN_BUNDLE_ID` | `""` | 可选，校验实际安装的官方 Toolchain Bundle ID 是否匹配 |
 | `NCS_USER` / `NCS_UID` / `NCS_GID` | `ncs` / `1000` / `1000` | 默认运行用户及其 UID/GID |
 | `NRFUTIL_SHA256` | `""` | 可选，显式锁定 `nrfutil` SHA256；未设时自动校验官方 `X-Checksum-Sha256` 响应头 |
+| `HAL_STM32_REPO` | `https://github.com/zephyrproject-rtos/hal_stm32.git` | 独立 `hal_stm32` 仓库地址 |
+| `HAL_STM32_COMMIT` | `c9550199186236d610092f4005f8c9bae2a6bfcf` | 固定的 40 位 `hal_stm32` 提交 SHA，打包至只读目录 `/extra/hal_stm32` |
 | `RUN_SMOKE_TEST` | `1` | 构建期执行 Hello World 编译自检（结束后自动清理临时产物与缓存） |
 | `SMOKE_TEST_BOARD` | `nrf52840dk/nrf52840` | 构建期自检目标板（旧版 NCS 可改为 `nrf52840dk_nrf52840`） |
 | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | *(BuildKit 标准参数)* | 仅在构建阶段生效，不写入最终镜像 |
@@ -216,7 +219,7 @@ docker push 172.16.4.2:5000/toolchain/ncs:v3.4.1
 
 1. **`LD_LIBRARY_PATH` 与 `set -u` 兼容性**：Nordic 官方 `nrfutil sdk-manager toolchain env --as-script sh` 导出的脚本包含 `export LD_LIBRARY_PATH=...:$LD_LIBRARY_PATH`，在 `set -u`（`nounset`）模式下若原变量未定义会报错。本镜像在 `/opt/ncs/env.sh` 中对官方导出段做了可恢复的 `set +u` 保护，避免在严格模式的 CI 脚本中失败。
 2. **覆盖 ENTRYPOINT 时的纯 POSIX `sh` 场景**：当 CI 系统覆盖默认 ENTRYPOINT 且直接调用 `sh -c '...'`（而非 `bash`）时，POSIX `sh` 不会自动读取 `BASH_ENV`。此时直接调用 `west`、`cmake`、`ninja`、`python3`、`dtc`、`nrfutil`、`ccache`、`arm-zephyr-eabi-*` 仍会通过 `/opt/ncs/bin/` 包装脚本自动加载完整工具链环境；但若在 `sh -c` 中需直接读取 `ZEPHYR_SDK_INSTALL_DIR` 等工具链内部环境变量，建议改用 `shell: bash` 或先执行 `. /opt/ncs/env.sh`。
-3. **不包含硬件调试与 STM32 HAL**：镜像不包含 J-Link/OpenOCD 烧录工具，也不包含外部 `hal_stm32` 仓库；如需编译跨芯片仓库中的 STM32 目标，请按项目文档单独提供外部 HAL。
+3. **不包含硬件调试工具**：镜像不包含 J-Link/OpenOCD 烧录工具；STM32 HAL 已按固定提交打包在 `/extra/hal_stm32`（默认环境变量 `HAL_STM32_PATH=/extra/hal_stm32`），如需覆盖可在运行时挂载或修改 `HAL_STM32_PATH`。
 4. **镜像体积显示差异**：在启用 containerd 镜像存储的 Docker Desktop 上，`docker images` 显示的总内容体积包含压缩层与展开元数据，实际文件系统展开体积以 `docker history` / 容器内 `du` 为准。
 
 ## 10. 实际构建与测试结果（NCS `v3.4.1`）

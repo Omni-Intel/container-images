@@ -11,6 +11,8 @@ NCS_VERSION=""
 NCS_REGION="${NCS_REGION:-cn}"
 APT_MIRROR="${APT_MIRROR:-}"
 NCS_TOOLCHAIN_BUNDLE_ID="${NCS_TOOLCHAIN_BUNDLE_ID:-}"
+HAL_STM32_REPO="${HAL_STM32_REPO:-}"
+HAL_STM32_COMMIT="${HAL_STM32_COMMIT:-}"
 NCS_UID="${NCS_UID:-1000}"
 NCS_GID="${NCS_GID:-1000}"
 RUN_SMOKE_TEST="${RUN_SMOKE_TEST:-1}"
@@ -33,6 +35,8 @@ Options:
   --region <REGION>              Nordic download region (default: cn; use 'global' or '' for default)
   --apt-mirror <URL>             Override Debian APT mirror URL (default: inherited from base image)
   --bundle-id <BUNDLE_ID>        Pin/verify official Toolchain Bundle ID
+  --hal-stm32-repo <URL>         Override hal_stm32 Git repository URL
+  --hal-stm32-commit <SHA>       Override pinned hal_stm32 40-char Git commit SHA
   --uid <UID>                    Non-root user UID inside image (default: 1000)
   --gid <GID>                    Non-root user GID inside image (default: 1000)
   --image <NAME>                 Local image repository name (default: ncs)
@@ -64,6 +68,14 @@ while [ "$#" -gt 0 ]; do
             ;;
         --bundle-id)
             NCS_TOOLCHAIN_BUNDLE_ID="${2:?--bundle-id requires a value}"
+            shift 2
+            ;;
+        --hal-stm32-repo)
+            HAL_STM32_REPO="${2:?--hal-stm32-repo requires a value}"
+            shift 2
+            ;;
+        --hal-stm32-commit)
+            HAL_STM32_COMMIT="${2:?--hal-stm32-commit requires a value}"
             shift 2
             ;;
         --uid)
@@ -139,6 +151,13 @@ BUILD_CMD=(
     --build-arg "SMOKE_TEST_BOARD=${SMOKE_TEST_BOARD}"
     -t "${LOCAL_TAG}"
 )
+
+if [ -n "${HAL_STM32_REPO}" ]; then
+    BUILD_CMD+=(--build-arg "HAL_STM32_REPO=${HAL_STM32_REPO}")
+fi
+if [ -n "${HAL_STM32_COMMIT}" ]; then
+    BUILD_CMD+=(--build-arg "HAL_STM32_COMMIT=${HAL_STM32_COMMIT}")
+fi
 
 if [ "${TAG_REGISTRY}" -eq 1 ]; then
     BUILD_CMD+=(-t "${REGISTRY_TAG}")

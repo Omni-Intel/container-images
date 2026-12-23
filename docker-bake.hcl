@@ -95,7 +95,11 @@ target "esp-idf" {
 target "ncs" {
   inherits = ["_toolchain"]
   context = "docker/ncs"
-  args = { NCS_VERSION = "v3.4.1" }
+  args = {
+    NCS_VERSION = "v3.4.1"
+    HAL_STM32_REPO = "https://github.com/zephyrproject-rtos/hal_stm32.git"
+    HAL_STM32_COMMIT = "c9550199186236d610092f4005f8c9bae2a6bfcf"
+  }
   tags = ["ncs:v3.4.1"]
 }
 

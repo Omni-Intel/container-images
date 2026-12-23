@@ -14,6 +14,8 @@ ARG NCS_UID=1000
 ARG NCS_GID=1000
 ARG NRFUTIL_URL="https://files.nordicsemi.com/artifactory/swtools/external/nrfutil/executables/x86_64-unknown-linux-gnu/nrfutil"
 ARG NRFUTIL_SHA256=""
+ARG HAL_STM32_REPO="https://github.com/zephyrproject-rtos/hal_stm32.git"
+ARG HAL_STM32_COMMIT="c9550199186236d610092f4005f8c9bae2a6bfcf"
 ARG RUN_SMOKE_TEST=1
 ARG SMOKE_TEST_BOARD="nrf52840dk/nrf52840"
 
@@ -29,6 +31,7 @@ ENV TZ=Asia/Shanghai \
     NCS_DIR="/opt/ncs" \
     NCS_ROOT="/opt/ncs/${NCS_VERSION}" \
     ZEPHYR_BASE="/opt/ncs/${NCS_VERSION}/zephyr" \
+    HAL_STM32_PATH="/extra/hal_stm32" \
     BASH_ENV="/opt/ncs/env.sh" \
     ENV="/opt/ncs/env.sh" \
     CCACHE_DIR="/home/${NCS_USER}/.cache/ccache" \
@@ -210,6 +213,7 @@ RUN set -eux; \
         echo 'export NCS_DIR="/opt/ncs"'; \
         echo "export NCS_ROOT=\"/opt/ncs/${NCS_VERSION}\""; \
         echo "export ZEPHYR_BASE=\"/opt/ncs/${NCS_VERSION}/zephyr\""; \
+        echo 'export HAL_STM32_PATH="${HAL_STM32_PATH:-/extra/hal_stm32}"'; \
         echo "export NCS_TOOLCHAIN_BUNDLE_ID=\"${bundle_id}\""; \
         echo "export NCS_TOOLCHAIN_DIR=\"${toolchain_path}\""; \
         cat "${raw_env}"; \
@@ -269,6 +273,38 @@ RUN set -eux; \
     mv /opt/ncs/* /stage/l1-meta/opt/ncs/
 
 # ============================================================================
+# Standalone STM32 HAL stage: fetch pinned hal_stm32 with its own .git metadata
+# in a separate layer so HAL pin updates do not invalidate the NCS installer.
+# ============================================================================
+FROM base AS hal-stm32
+
+ARG HAL_STM32_REPO="https://github.com/zephyrproject-rtos/hal_stm32.git"
+ARG HAL_STM32_COMMIT="c9550199186236d610092f4005f8c9bae2a6bfcf"
+
+RUN set -eux; \
+    umask 022; \
+    if [[ ! "${HAL_STM32_COMMIT}" =~ ^[0-9a-fA-F]{40}$ ]]; then \
+        echo "ERROR: HAL_STM32_COMMIT must be a 40-character Git SHA, got: '${HAL_STM32_COMMIT}'." >&2; \
+        exit 1; \
+    fi; \
+    hal_dir="/extra/hal_stm32"; \
+    mkdir -p "${hal_dir}"; \
+    git init -q "${hal_dir}"; \
+    git -C "${hal_dir}" fetch -q --no-tags --depth=1 "${HAL_STM32_REPO}" "${HAL_STM32_COMMIT}"; \
+    git -C "${hal_dir}" checkout -q --detach "${HAL_STM32_COMMIT}"; \
+    if [ -n "$(find "${hal_dir}" -type l -print -quit)" ]; then \
+        echo "ERROR: Unexpected symlink found in ${hal_dir}." >&2; \
+        exit 1; \
+    fi; \
+    chown -R root:root "${hal_dir}"; \
+    chmod -R a+rX,go-w "${hal_dir}"; \
+    git -C "${hal_dir}" update-index -q --refresh; \
+    chmod a+r,go-w "${hal_dir}/.git/index"; \
+    actual="$(git --no-optional-locks -C "${hal_dir}" rev-parse HEAD)"; \
+    test "${actual,,}" = "${HAL_STM32_COMMIT,,}"; \
+    test -z "$(git --no-optional-locks -C "${hal_dir}" status --porcelain=v1 --untracked-files=all --ignore-submodules=none)"
+
+# ============================================================================
 # Final runtime image: assemble /opt/ncs across balanced layers, hook shells,
 # and run build-time smoke test.
 # ============================================================================
@@ -277,6 +313,7 @@ FROM base AS final
 ARG NCS_USER=ncs
 ARG NCS_UID=1000
 ARG NCS_GID=1000
+ARG HAL_STM32_COMMIT="c9550199186236d610092f4005f8c9bae2a6bfcf"
 ARG RUN_SMOKE_TEST=1
 ARG SMOKE_TEST_BOARD="nrf52840dk/nrf52840"
 
@@ -285,6 +322,7 @@ COPY --from=installer /stage/l2-tc-opt/opt/ncs /opt/ncs
 COPY --from=installer /stage/l3-tc-usr/opt/ncs /opt/ncs
 COPY --from=installer /stage/l4-sdk-core/opt/ncs /opt/ncs
 COPY --from=installer /stage/l5-sdk-modules/opt/ncs /opt/ncs
+COPY --from=hal-stm32 /extra/hal_stm32 /extra/hal_stm32
 
 RUN set -eux; \
     ln -sfn /opt/ncs/env.sh /etc/profile.d/ncs.sh; \
@@ -307,6 +345,11 @@ RUN set -eux; \
             ninja --version; \
             python3 --version; \
             ccache --version; \
+            test -d /extra/hal_stm32/.git; \
+            test -d /extra/hal_stm32/stm32cube; \
+            test ! -w /extra/hal_stm32/.git/HEAD; \
+            test \"\$(git --no-optional-locks -C /extra/hal_stm32 rev-parse HEAD)\" = '${HAL_STM32_COMMIT,,}'; \
+            test -z \"\$(git --no-optional-locks -C /extra/hal_stm32 status --porcelain=v1 --untracked-files=all --ignore-submodules=none)\"; \
             west build -b '${SMOKE_TEST_BOARD}' \"\$ZEPHYR_BASE/samples/hello_world\" -d /tmp/ncs-smoke-test; \
             test -f /tmp/ncs-smoke-test/hello_world/zephyr/zephyr.elf || test -f /tmp/ncs-smoke-test/zephyr/zephyr.elf; \
             test -f /tmp/ncs-smoke-test/hello_world/zephyr/zephyr.hex || test -f /tmp/ncs-smoke-test/zephyr/zephyr.hex; \

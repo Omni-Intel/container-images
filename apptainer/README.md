@@ -48,6 +48,6 @@ apptainer run -B "$PWD:/workspace" --pwd /workspace /path/to/ncs_v3.4.1.sif west
 apptainer run -B "$PWD:/workspace" --pwd /workspace /path/to/esp-idf_v6.1.1.sif idf.py build
 ```
 
-测试脚本按文件名选择检查项。工具镜像检查入口、依赖或图像读写，SDK 会实际编译 nRF52840 DK 和 ESP32-C3 的 Hello World 并检查产物。测试不下载数据集，也不向硬件烧录固件。
+测试脚本按文件名选择检查项。工具镜像检查入口、依赖或图像读写，SDK 会实际编译 nRF52840 DK 和 ESP32-C3 的 Hello World 并检查产物；`ncs_*.sif` 同时验证镜像内置 `/extra/hal_stm32` 的固定提交与干净工作区。测试不下载数据集，也不向硬件烧录固件。
 
 新增目标时，在清单中添加同名 Bake 目标的节，并在测试脚本中补充对应检查。需要自定义入口时设置 `definition`，定义文件使用 `From: {{ image }}` 接收 Docker 标签。需要文件名带版本时设置 `versioned = true`。

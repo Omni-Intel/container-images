@@ -9,4 +9,9 @@ From: {{ image }}
     exec /opt/ncs/entrypoint.sh "$@"
 
 %test
+    set -eu
     test -x /opt/ncs/entrypoint.sh
+    test -d /extra/hal_stm32/.git
+    test -d /extra/hal_stm32/stm32cube
+    git --no-optional-locks -C /extra/hal_stm32 rev-parse HEAD >/dev/null
+    test -z "$(git --no-optional-locks -C /extra/hal_stm32 status --porcelain=v1 --untracked-files=all --ignore-submodules=none)"

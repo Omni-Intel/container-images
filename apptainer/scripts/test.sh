@@ -60,8 +60,19 @@ for image in "$@"; do
             ' bash "${name%.sif}"
             ;;
         ncs_*.sif)
+            hal_pin=$(awk -F'"' '/^[[:space:]]*HAL_STM32_COMMIT[[:space:]]*=/{print $2; exit}' \
+                "$(dirname "$0")/../../docker-bake.hcl")
+            test -n "$hal_pin"
             apptainer run "${opts[@]}" bash -ec '
-                west build -b nrf52840dk/nrf52840 -d /workspace/build "$ZEPHYR_BASE/samples/hello_world"'
+                test "$HAL_STM32_PATH" = "/extra/hal_stm32"
+                test -d /extra/hal_stm32/.git
+                test -d /extra/hal_stm32/stm32cube
+                actual=$(git --no-optional-locks -C /extra/hal_stm32 rev-parse HEAD)
+                test "$actual" = "$1"
+                test -z "$(git --no-optional-locks -C /extra/hal_stm32 status \
+                    --porcelain=v1 --untracked-files=all --ignore-submodules=none)"
+                west build -b nrf52840dk/nrf52840 -d /workspace/build "$ZEPHYR_BASE/samples/hello_world"
+            ' bash "$hal_pin"
             for ext in elf hex bin; do
                 test -s "$scratch/project/build/hello_world/zephyr/zephyr.$ext" ||
                     test -s "$scratch/project/build/zephyr/zephyr.$ext"

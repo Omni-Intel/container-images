@@ -104,6 +104,14 @@ docker run --rm "${IMAGE}" bash -ec '
     git -C "${NCS_ROOT}/nrf" rev-parse HEAD
     git -C "${ZEPHYR_BASE}" rev-parse HEAD
     git -C "${NCS_ROOT}/bootloader/mcuboot" rev-parse HEAD
+    echo "--- Bundled hal_stm32 check ---"
+    test "${HAL_STM32_PATH}" = "/extra/hal_stm32"
+    test -d /extra/hal_stm32/.git
+    test -d /extra/hal_stm32/stm32cube
+    test ! -w /extra/hal_stm32/.git/HEAD
+    git --no-optional-locks -C /extra/hal_stm32 rev-parse HEAD
+    test -z "$(git --no-optional-locks -C /extra/hal_stm32 status \
+        --porcelain=v1 --untracked-files=all --ignore-submodules=none)"
 '
 
 # 3. Hello World build (offline with --network none)
